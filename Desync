@@ -1,0 +1,197 @@
+local tw = game:GetService("TweenService")
+local Players = game:GetService("Players")
+local RunService = game:GetService("RunService")
+local UserInputService = game:GetService("UserInputService")
+local Workspace = game:GetService("Workspace")
+local LocalPlayer = Players.LocalPlayer
+local Camera = workspace.CurrentCamera
+
+local COLORS = {
+    BG    = Color3.fromRGB(6, 6, 6),
+    Frame = Color3.fromRGB(16, 16, 16),
+    Neon1 = Color3.fromRGB(255, 255, 255),
+    Neon2 = Color3.fromRGB(100, 100, 100),
+    Text  = Color3.fromRGB(235, 235, 235),
+    Dim   = Color3.fromRGB(110, 110, 110),
+    Green = Color3.fromRGB(80, 220, 120),
+    Red   = Color3.fromRGB(220, 80, 80),
+    Blue  = Color3.fromRGB(0, 100, 255),
+}
+
+local function tween(o, p, t, style)
+    tw:Create(o, TweenInfo.new(t or 0.25, style or Enum.EasingStyle.Quint), p):Play()
+end
+
+local function corner(p, r)
+    local c = Instance.new("UICorner", p)
+    c.CornerRadius = UDim.new(0, r or 10)
+end
+
+local function stroke(p, color, thick)
+    local s = Instance.new("UIStroke", p)
+    s.Color = color or Color3.fromRGB(40, 40, 40)
+    s.Thickness = thick or 1.2
+    return s
+end
+
+-- Logic Variables
+local debounce = false
+local cachedCraftCFrame = nil
+local craftMachine = nil
+
+-- Initial Setup
+Players.RespawnTime = 0
+RunService.Heartbeat:Connect(function()
+    if Players.RespawnTime ~= 0 then Players.RespawnTime = 0 end
+end)
+
+-- UI Setup
+local gui = Instance.new("ScreenGui", game.CoreGui)
+gui.Name = "PremiumUI_" .. math.random(1000, 9999)
+gui.ResetOnSpawn = false
+
+local main = Instance.new("Frame", gui)
+main.Size = UDim2.new(0, 210, 0, 210) -- Increased height for extra button
+main.Position = UDim2.new(0.5, -105, 0.5, -105)
+main.BackgroundColor3 = COLORS.BG
+main.BorderSizePixel = 0
+main.Active = true
+main.Draggable = true
+main.ClipsDescendants = true
+corner(main, 14)
+
+local mainStroke = stroke(main, COLORS.Neon2, 1.5)
+local mainGrad = Instance.new("UIGradient", mainStroke)
+mainGrad.Color = ColorSequence.new{
+    ColorSequenceKeypoint.new(0, COLORS.Neon2),
+    ColorSequenceKeypoint.new(0.5, COLORS.Neon1),
+    ColorSequenceKeypoint.new(1, COLORS.Neon2),
+}
+
+-- Header
+local header = Instance.new("Frame", main)
+header.Size = UDim2.new(1, 0, 0, 34)
+header.BackgroundColor3 = Color3.fromRGB(12, 12, 12)
+header.BorderSizePixel = 0
+corner(header, 14)
+
+local title = Instance.new("TextLabel", header)
+title.Size = UDim2.new(1, 0, 1, 0)
+title.BackgroundTransparency = 1
+title.Text = "CONTROLLER"
+title.TextColor3 = COLORS.Text
+title.Font = Enum.Font.GothamBold
+title.TextSize = 10
+
+-- Buttons Container
+local container = Instance.new("Frame", main)
+container.Size = UDim2.new(1, -12, 1, -45)
+container.Position = UDim2.new(0, 6, 0, 40)
+container.BackgroundTransparency = 1
+
+local layout = Instance.new("UIListLayout", container)
+layout.Padding = UDim.new(0, 6)
+layout.HorizontalAlignment = Enum.HorizontalAlignment.Center
+
+-- Helper to make buttons
+local function createButton(text, color)
+    local btnFrame = Instance.new("Frame", container)
+    btnFrame.Size = UDim2.new(1, 0, 0, 36)
+    btnFrame.BackgroundColor3 = COLORS.Frame
+    corner(btnFrame, 8)
+    stroke(btnFrame, Color3.fromRGB(35, 35, 35))
+    
+    local btn = Instance.new("TextButton", btnFrame)
+    btn.Size = UDim2.new(1, 0, 1, 0)
+    btn.BackgroundTransparency = 1
+    btn.Text = text
+    btn.Font = Enum.Font.GothamBold
+    btn.TextColor3 = color
+    btn.TextSize = 11
+    return btn
+end
+
+local ResetBtn = createButton("INSTA RESET [R]", COLORS.Neon1)
+local DesyncBtn = createButton("DESYNC", COLORS.Blue)
+
+-- Status Label
+local StatusLabel = Instance.new("TextLabel", container)
+StatusLabel.Size = UDim2.new(1, 0, 0, 20)
+StatusLabel.BackgroundTransparency = 1
+StatusLabel.Text = "SYSTEM ACTIVE"
+StatusLabel.Font = Enum.Font.Gotham
+StatusLabel.TextColor3 = COLORS.Green
+StatusLabel.TextSize = 9
+
+--- LOGIC FUNCTIONS ---
+
+local function doReset()
+    if debounce then return end
+    debounce = true
+    
+    local char = LocalPlayer.Character
+    if not char or not char:FindFirstChild("HumanoidRootPart") then debounce = false return end
+    
+    StatusLabel.Text = "RESETTING..."
+    StatusLabel.TextColor3 = COLORS.Red
+
+    -- Teleport to craft if exists (from your first script)
+    if cachedCraftCFrame then
+        char.HumanoidRootPart.CFrame = cachedCraftCFrame
+    end
+
+    char:BreakJoints()
+    task.wait(0.05)
+    pcall(function() LocalPlayer:LoadCharacter() end)
+
+    task.delay(0.5, function()
+        StatusLabel.Text = "SYSTEM ACTIVE"
+        StatusLabel.TextColor3 = COLORS.Green
+        debounce = false
+    end)
+end
+
+local function doDesync()
+    local char = LocalPlayer.Character
+    local hrp = char and char:FindFirstChild("HumanoidRootPart")
+    if not hrp then return end
+
+    DesyncBtn.Text = "ACTIVATING..."
+    
+    -- Movement Sequence
+    hrp.CFrame = hrp.CFrame + Vector3.new(0, 0, -10)
+    task.wait(0.2)
+    hrp.CFrame = hrp.CFrame + Vector3.new(10, 0, 0)
+    task.wait(0.2)
+    hrp.CFrame = hrp.CFrame + Vector3.new(0, 0, 10)
+    task.wait(0.2)
+    
+    -- Desync Trigger
+    if getgenv().raknet or raknet then
+        local r = getgenv().raknet or raknet
+        r.desync(true)
+    end
+    
+    hrp.CFrame = hrp.CFrame + Vector3.new(-10, 0, 0)
+    
+    DesyncBtn.Text = "DESYNCED"
+    DesyncBtn.TextColor3 = COLORS.Green
+    task.delay(1, function()
+        DesyncBtn.Text = "DESYNC"
+        DesyncBtn.TextColor3 = COLORS.Blue
+    end)
+end
+
+-- Connections
+ResetBtn.MouseButton1Click:Connect(doReset)
+DesyncBtn.MouseButton1Click:Connect(doDesync)
+
+UserInputService.InputBegan:Connect(function(input, gp)
+    if not gp and input.KeyCode == Enum.KeyCode.R then
+        doReset()
+    end
+end)
+
+-- Intro Animation
+main.Size = UDim2.new(0, 0, 0, 0)
+tween(main, {Size = UDim2.new(0, 210, 0, 210)}, 0.5, Enum.EasingStyle.Back)
